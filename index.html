@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Museum Alam Digital Indonesia</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+        }
+
+        canvas#bg {
+            display: block;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+        }
+
+        /* ===== LOADING SCREEN ===== */
+        #loading-screen {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #0d2b0d 0%, #1a4a1a 50%, #0d2b0d 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.8s ease;
+        }
+        #loading-screen.hidden { opacity: 0; pointer-events: none; }
+
+        .loading-logo {
+            font-size: 2.8rem;
+            font-weight: 700;
+            color: #7ec850;
+            text-shadow: 0 0 30px rgba(126,200,80,0.6);
+            margin-bottom: 0.4rem;
+            letter-spacing: 2px;
+        }
+        .loading-subtitle {
+            font-size: 1rem;
+            color: #a8d88a;
+            margin-bottom: 2.5rem;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+        .loading-bar-wrap {
+            width: 320px;
+            height: 6px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-bottom: 1rem;
+        }
+        .loading-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #7ec850);
+            border-radius: 3px;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        .loading-text {
+            font-size: 0.85rem;
+            color: #88aa77;
+        }
+
+        /* ===== START SCREEN ===== */
+        #start-screen {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.75);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+            transition: opacity 0.5s ease;
+        }
+        #start-screen.hidden { opacity: 0; pointer-events: none; }
+
+        .start-title {
+            font-size: 3rem;
+            font-weight: 800;
+            color: #7ec850;
+            text-shadow: 0 0 40px rgba(126,200,80,0.5);
+            margin-bottom: 0.5rem;
+            text-align: center;
+        }
+        .start-sub {
+            font-size: 1.1rem;
+            color: #c8e8b0;
+            margin-bottom: 2.5rem;
+            text-align: center;
+            max-width: 480px;
+            line-height: 1.6;
+        }
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem 2rem;
+            margin-bottom: 2.5rem;
+            font-size: 0.9rem;
+            color: #a8d88a;
+        }
+        .controls-grid span { color: #fff; font-weight: 600; }
+        #btn-start {
+            padding: 1rem 3rem;
+            font-size: 1.1rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #4caf50, #2e7d32);
+            color: #fff;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            box-shadow: 0 8px 30px rgba(76,175,80,0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        #btn-start:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 40px rgba(76,175,80,0.6);
+        }
+
+        /* ===== CROSSHAIR ===== */
+        #crosshair {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 24px; height: 24px;
+            pointer-events: none;
+            z-index: 100;
+            display: none;
+        }
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255,255,255,0.85);
+        }
+        #crosshair::before {
+            width: 2px; height: 16px;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        #crosshair::after {
+            width: 16px; height: 2px;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* ===== E PROMPT ===== */
+        #e-prompt {
+            position: fixed;
+            bottom: 160px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            border: 2px solid #7ec850;
+            border-radius: 12px;
+            padding: 0.6rem 1.4rem;
+            font-size: 0.95rem;
+            color: #fff;
+            display: none;
+            pointer-events: none;
+            z-index: 200;
+            backdrop-filter: blur(6px);
+            animation: pulse-border 1.5s ease-in-out infinite;
+        }
+        #e-prompt .key { 
+            display: inline-block;
+            background: #7ec850; 
+            color: #0d2b0d;
+            font-weight: 800;
+            padding: 1px 8px;
+            border-radius: 4px;
+            margin: 0 2px;
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: #7ec850; box-shadow: 0 0 8px rgba(126,200,80,0.3); }
+            50% { border-color: #a8e870; box-shadow: 0 0 18px rgba(126,200,80,0.7); }
+        }
+
+        /* ===== ZONE LABEL ===== */
+        #zone-label {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.5);
+            border-radius: 20px;
+            padding: 0.4rem 1.2rem;
+            font-size: 0.85rem;
+            color: #a8d88a;
+            display: none;
+            pointer-events: none;
+            z-index: 200;
+            backdrop-filter: blur(4px);
+        }
+
+        /* ===== INFO PANEL ===== */
+        #info-panel {
+            position: fixed;
+            top: 0; right: 0;
+            width: 400px;
+            height: 100vh;
+            background: linear-gradient(180deg, rgba(13,43,13,0.97) 0%, rgba(10,30,10,0.97) 100%);
+            border-left: 2px solid rgba(126,200,80,0.4);
+            padding: 0;
+            overflow-y: auto;
+            z-index: 500;
+            display: none;
+            flex-direction: column;
+            transform: translateX(100%);
+            transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            scrollbar-width: thin;
+            scrollbar-color: #4caf50 transparent;
+        }
+        #info-panel.open {
+            display: flex;
+            transform: translateX(0);
+        }
+
+        .panel-header {
+            position: sticky;
+            top: 0;
+            background: linear-gradient(135deg, #1a4a1a, #0d2b0d);
+            border-bottom: 1px solid rgba(126,200,80,0.3);
+            padding: 1.2rem 1.5rem;
+            z-index: 1;
+        }
+        .panel-zone-tag {
+            font-size: 0.75rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: #7ec850;
+            margin-bottom: 0.3rem;
+        }
+        .panel-animal-name {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #fff;
+            line-height: 1.1;
+            margin-bottom: 0.2rem;
+        }
+        .panel-scientific {
+            font-size: 0.9rem;
+            color: #88bb77;
+            font-style: italic;
+        }
+
+        .panel-status {
+            display: inline-block;
+            padding: 0.2rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 0.6rem;
+        }
+        .status-cr { background: #c0392b; color: #fff; }
+        .status-en { background: #e67e22; color: #fff; }
+        .status-vu { background: #f39c12; color: #000; }
+
+        .panel-body { padding: 1.2rem 1.5rem; flex: 1; }
+
+        .info-row {
+            display: flex;
+            margin-bottom: 0.85rem;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+        .info-icon {
+            font-size: 1.1rem;
+            width: 28px;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+        .info-label {
+            font-size: 0.72rem;
+            color: #7ec850;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+            margin-bottom: 0.15rem;
+        }
+        .info-value {
+            font-size: 0.9rem;
+            color: #d4f0c4;
+            line-height: 1.5;
+        }
+
+        .info-divider {
+            height: 1px;
+            background: rgba(126,200,80,0.2);
+            margin: 1rem 0;
+        }
+
+        .fact-box {
+            background: rgba(126,200,80,0.08);
+            border: 1px solid rgba(126,200,80,0.25);
+            border-radius: 10px;
+            padding: 0.9rem 1rem;
+            margin-top: 0.5rem;
+        }
+        .fact-box .fact-title {
+            font-size: 0.78rem;
+            color: #7ec850;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 0.4rem;
+        }
+        .fact-box p {
+            font-size: 0.88rem;
+            color: #c8e8b0;
+            line-height: 1.6;
+        }
+
+        .threat-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.2rem;
+        }
+        .threat-tag {
+            background: rgba(192,57,43,0.25);
+            border: 1px solid rgba(192,57,43,0.5);
+            color: #e88;
+            font-size: 0.78rem;
+            padding: 0.15rem 0.6rem;
+            border-radius: 20px;
+        }
+
+        .conservation-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.2rem;
+        }
+        .conservation-tag {
+            background: rgba(76,175,80,0.2);
+            border: 1px solid rgba(76,175,80,0.4);
+            color: #a8d88a;
+            font-size: 0.78rem;
+            padding: 0.15rem 0.6rem;
+            border-radius: 20px;
+        }
+
+        #btn-close-panel {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0 1.5rem 1.5rem;
+            padding: 0.7rem 1.2rem;
+            background: rgba(126,200,80,0.1);
+            border: 1px solid rgba(126,200,80,0.35);
+            color: #a8d88a;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-family: inherit;
+            transition: background 0.2s;
+        }
+        #btn-close-panel:hover { background: rgba(126,200,80,0.2); }
+
+        /* ===== MINI HUD ===== */
+        #hud {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            gap: 1.5rem;
+            z-index: 200;
+            pointer-events: none;
+        }
+        .hud-key {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.3rem;
+            opacity: 0.6;
+            font-size: 0.7rem;
+            color: #a8d88a;
+        }
+        .hud-key-btn {
+            width: 32px; height: 32px;
+            border: 1px solid rgba(126,200,80,0.5);
+            border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.8rem;
+            color: #fff;
+            background: rgba(0,0,0,0.4);
+        }
+
+        /* ===== PAUSE ===== */
+        #pause-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 800;
+            backdrop-filter: blur(4px);
+        }
+        #pause-overlay.visible { display: flex; }
+        .pause-title { font-size: 2rem; font-weight: 700; color: #7ec850; margin-bottom: 0.5rem; }
+        .pause-sub { font-size: 1rem; color: #a8d88a; }
+
+        /* Scrollbar */
+        #info-panel::-webkit-scrollbar { width: 4px; }
+        #info-panel::-webkit-scrollbar-track { background: transparent; }
+        #info-panel::-webkit-scrollbar-thumb { background: #4caf50; border-radius: 2px; }
+
+        /* ===== COMPASS ===== */
+        #compass {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 72px;
+            height: 72px;
+            display: none;
+            z-index: 200;
+            pointer-events: none;
+        }
+        #compass-ring {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 2px solid rgba(126,200,80,0.5);
+            background: rgba(0,0,0,0.45);
+            backdrop-filter: blur(4px);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #compass-needle {
+            position: absolute;
+            width: 4px;
+            height: 52px;
+            top: 50%;
+            left: 50%;
+            transform-origin: 50% 100%;
+            transform: translate(-50%, -100%) rotate(0deg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #compass-needle .n-tip {
+            width: 0; height: 0;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-bottom: 14px solid #e74c3c;
+        }
+        #compass-needle .s-tip {
+            flex: 1;
+            width: 2px;
+            background: rgba(255,255,255,0.4);
+        }
+        #compass-label {
+            position: absolute;
+            bottom: 6px;
+            font-size: 0.55rem;
+            color: #a8d88a;
+            letter-spacing: 1px;
+            text-align: center;
+            line-height: 1.2;
+        }
+        #compass-dirs {
+            position: absolute;
+            inset: 4px;
+            pointer-events: none;
+        }
+        #compass-dirs span {
+            position: absolute;
+            font-size: 0.6rem;
+            font-weight: 700;
+            color: rgba(168,216,138,0.8);
+        }
+        #compass-dirs .d-n { top: 3px; left: 50%; transform: translateX(-50%); color: #e74c3c; }
+        #compass-dirs .d-s { bottom: 3px; left: 50%; transform: translateX(-50%); }
+        #compass-dirs .d-e { right: 4px; top: 50%; transform: translateY(-50%); }
+        #compass-dirs .d-w { left: 4px; top: 50%; transform: translateY(-50%); }
+
+        /* ===== MINIMAP ===== */
+        #minimap-wrap {
+            position: fixed;
+            bottom: 100px;
+            right: 20px;
+            display: none;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 4px;
+            z-index: 200;
+        }
+        #minimap-title {
+            font-size: 0.6rem;
+            color: rgba(168,216,138,0.6);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        #minimap {
+            width: 130px;
+            height: 130px;
+            border-radius: 8px;
+            border: 1px solid rgba(126,200,80,0.4);
+            background: rgba(0,0,0,0.55);
+            backdrop-filter: blur(4px);
+            position: relative;
+            overflow: hidden;
+        }
+        .mm-zone {
+            position: absolute;
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            border: 1px solid rgba(255,255,255,0.3);
+        }
+        .mm-zone-label {
+            position: absolute;
+            font-size: 0.45rem;
+            color: rgba(255,255,255,0.65);
+            transform: translate(-50%, 6px);
+            white-space: nowrap;
+        }
+        #mm-player {
+            position: absolute;
+            width: 7px;
+            height: 7px;
+            background: #fff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 6px #fff;
+            z-index: 2;
+        }
+        #mm-player-dir {
+            position: absolute;
+            width: 0; height: 0;
+            border-left: 3px solid transparent;
+            border-right: 3px solid transparent;
+            border-bottom: 9px solid rgba(255,255,255,0.8);
+            transform-origin: 50% 100%;
+            transform: translate(-50%, -100%);
+            z-index: 3;
+        }
+        .mm-lake {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(26,107,154,0.5);
+            transform: translate(-50%, -50%);
+        }
+        .mm-path {
+            position: absolute;
+            background: rgba(184,146,106,0.35);
+            transform: translate(-50%, -50%);
+        }
+
+        /* ===== SPEED INDICATOR ===== */
+        #speed-indicator {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            align-items: center;
+            gap: 0.4rem;
+            pointer-events: none;
+            z-index: 200;
+        }
+        .speed-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(126,200,80,0.3);
+            border: 1px solid rgba(126,200,80,0.5);
+            transition: background 0.1s;
+        }
+        .speed-dot.active { background: #7ec850; }
+
+        /* ===== FULLSCREEN BUTTON ===== */
+        #btn-fullscreen {
+            position: fixed;
+            top: 20px;
+            right: 100px;
+            width: 36px;
+            height: 36px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.45);
+            border: 1px solid rgba(126,200,80,0.4);
+            border-radius: 8px;
+            cursor: pointer;
+            color: #a8d88a;
+            font-size: 1rem;
+            z-index: 200;
+            backdrop-filter: blur(4px);
+            transition: background 0.2s;
+        }
+        #btn-fullscreen:hover { background: rgba(126,200,80,0.2); }
+
+        /* ===== AUDIO BUTTON ===== */
+        #btn-audio {
+            position: fixed;
+            top: 20px;
+            right: 144px;
+            width: 36px;
+            height: 36px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.45);
+            border: 1px solid rgba(126,200,80,0.4);
+            border-radius: 8px;
+            cursor: pointer;
+            color: #a8d88a;
+            font-size: 1rem;
+            z-index: 200;
+            backdrop-filter: blur(4px);
+            transition: background 0.2s;
+        }
+        #btn-audio:hover { background: rgba(126,200,80,0.2); }
+        #btn-audio.muted { color: rgba(168,216,138,0.35); border-color: rgba(126,200,80,0.2); }
+
+        /* ===== ZONE NEARBY FLASH ===== */
+        @keyframes zone-flash {
+            0%   { box-shadow: 0 0 0 0 rgba(126,200,80,0.6); }
+            70%  { box-shadow: 0 0 0 12px rgba(126,200,80,0); }
+            100% { box-shadow: 0 0 0 0 rgba(126,200,80,0); }
+        }
+        #zone-label.flash { animation: zone-flash 0.6s ease-out; }
+    </style>
+</head>
+<body>
+    <canvas id="bg"></canvas>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen">
+        <div class="loading-logo">🌿 NUSANTARA</div>
+        <div class="loading-subtitle">Museum Alam Digital Indonesia</div>
+        <div class="loading-bar-wrap">
+            <div class="loading-bar" id="loading-bar"></div>
+        </div>
+        <div class="loading-text" id="loading-text">Memuat dunia...</div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="hidden">
+        <div class="start-title">🌿 Museum Alam<br>Digital Indonesia</div>
+        <div class="start-sub">Jelajahi hutan digital dan temukan hewan-hewan langka Indonesia. Mendekati setiap zona untuk mempelajari informasi lengkapnya.</div>
+        <div class="controls-grid">
+            <div><span>W A S D</span> — Bergerak</div>
+            <div><span>Mouse</span> — Lihat sekeliling</div>
+            <div><span>Shift</span> — Berlari</div>
+            <div><span>Scroll</span> — Zoom</div>
+            <div><span>E</span> — Lihat informasi</div>
+            <div><span>ESC</span> — Tutup panel / Pause</div>
+            <div><span>F</span> — Layar penuh</div>
+            <div><span>M</span> — Suara alam on/off</div>
+        </div>
+        <button id="btn-start">Mulai Menjelajah</button>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay">
+        <div class="pause-title">⏸ Dijeda</div>
+        <div class="pause-sub">Klik di mana saja untuk melanjutkan</div>
+    </div>
+
+    <!-- Crosshair -->
+    <div id="crosshair"></div>
+
+    <!-- Zone Label -->
+    <div id="zone-label"></div>
+
+    <!-- E Prompt -->
+    <div id="e-prompt"><span class="key">E</span> Tekan untuk melihat informasi</div>
+
+    <!-- Info Panel -->
+    <div id="info-panel">
+        <div class="panel-header">
+            <div class="panel-zone-tag" id="panel-zone">Zona 1</div>
+            <div class="panel-animal-name" id="panel-name">Komodo</div>
+            <div class="panel-scientific" id="panel-scientific">Varanus komodoensis</div>
+            <div class="panel-status status-vu" id="panel-status">Rentan</div>
+        </div>
+        <div class="panel-body" id="panel-body">
+            <!-- Filled dynamically -->
+        </div>
+        <button id="btn-close-panel">← Kembali Menjelajah <small>(ESC)</small></button>
+    </div>
+
+    <!-- Mini HUD -->
+    <div id="hud">
+        <div class="hud-key"><div class="hud-key-btn">W</div>Maju</div>
+        <div class="hud-key"><div class="hud-key-btn">A</div>Kiri</div>
+        <div class="hud-key"><div class="hud-key-btn">S</div>Mundur</div>
+        <div class="hud-key"><div class="hud-key-btn">D</div>Kanan</div>
+        <div class="hud-key"><div class="hud-key-btn">⇧</div>Lari</div>
+        <div class="hud-key"><div class="hud-key-btn">E</div>Info</div>
+    </div>
+
+    <!-- Compass -->
+    <div id="compass">
+        <div id="compass-ring">
+            <div id="compass-dirs">
+                <span class="d-n">N</span>
+                <span class="d-s">S</span>
+                <span class="d-e">E</span>
+                <span class="d-w">W</span>
+            </div>
+            <div id="compass-needle">
+                <div class="n-tip"></div>
+                <div class="s-tip"></div>
+            </div>
+            <div id="compass-label">0°</div>
+        </div>
+    </div>
+
+    <!-- Minimap -->
+    <div id="minimap-wrap">
+        <div id="minimap-title">Peta</div>
+        <div id="minimap">
+            <!-- Zones rendered by JS -->
+            <div id="mm-player-dir"></div>
+            <div id="mm-player"></div>
+        </div>
+    </div>
+
+    <!-- Speed Indicator -->
+    <div id="speed-indicator">
+        <div class="speed-dot" id="sd1"></div>
+        <div class="speed-dot" id="sd2"></div>
+        <div class="speed-dot" id="sd3"></div>
+    </div>
+
+    <!-- Fullscreen Button -->
+    <button id="btn-fullscreen" title="Fullscreen (F)">⛶</button>
+
+    <!-- Audio Button -->
+    <button id="btn-audio" title="Suara Alam">🔊</button>
+
+    <script type="module" src="/main.js"></script>
+</body>
+</html>
